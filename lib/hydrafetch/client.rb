@@ -112,8 +112,8 @@ module Hydrafetch
       job_id(post("/v1/web/crawl", { url: url }.merge(compact(options))), "crawlId")
     end
 
-    def crawl_status(id)
-      get("/v1/web/crawl/#{escape(id)}")
+    def crawl_status(id, offset: nil, limit: nil)
+      get("/v1/web/crawl/#{escape(id)}", { offset: offset, limit: limit })
     end
 
     def start_batch(urls, **options)
@@ -125,8 +125,8 @@ module Hydrafetch
       payload.merge("batchId" => job_id(payload, "batchId"))
     end
 
-    def batch_status(id)
-      get("/v1/web/batch/#{escape(id)}")
+    def batch_status(id, offset: nil, limit: nil)
+      get("/v1/web/batch/#{escape(id)}", { offset: offset, limit: limit })
     end
 
     def cancel_crawl(id)
@@ -174,12 +174,12 @@ module Hydrafetch
 
     def crawl(url, poll_interval: 2, job_timeout: 300, on_progress: nil, **options)
       id = start_crawl(url, **options)
-      wait(poll_interval, job_timeout, on_progress) { crawl_status(id) }
+      wait(poll_interval, job_timeout, on_progress) { |**page| crawl_status(id, **page) }
     end
 
     def batch(urls, poll_interval: 2, job_timeout: 300, on_progress: nil, **options)
       id = start_batch(urls, **options)
-      wait(poll_interval, job_timeout, on_progress) { batch_status(id) }
+      wait(poll_interval, job_timeout, on_progress) { |**page| batch_status(id, **page) }
     end
 
     private
@@ -200,12 +200,12 @@ module Hydrafetch
       raise Error.new("Job accepted but returned no id.", code: "NO_JOB_ID", status: 502)
     end
 
-    def wait(poll_interval, job_timeout, on_progress)
+    def wait(poll_interval, job_timeout, on_progress, &status)
       deadline = monotonic + job_timeout
       loop do
-        job = yield
+        job = status.call(limit: 0)
         on_progress&.call(job)
-        return job if TERMINAL_STATUSES.include?(job["status"].to_s)
+        return every_page(status) if TERMINAL_STATUSES.include?(job["status"].to_s)
 
         if monotonic + poll_interval > deadline
           raise TimeoutError.new(
@@ -214,6 +214,21 @@ module Hydrafetch
           )
         end
         sleep poll_interval
+      end
+    end
+
+    def every_page(status)
+      pages = []
+      offset = 0
+      loop do
+        job = status.call(offset: offset)
+        pages.concat(job["pages"] || [])
+        following = job["nextOffset"]
+        unless following.is_a?(Integer) && following > offset
+          return job.merge("pages" => pages, "offset" => 0, "nextOffset" => nil)
+        end
+
+        offset = following
       end
     end
 

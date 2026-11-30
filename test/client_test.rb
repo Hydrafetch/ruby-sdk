@@ -171,13 +171,22 @@ class ClientTest < Minitest::Test
     refute body.key?("formats")
   end
 
-  def test_polls_until_terminal_and_reports_progress
+  def test_polls_progress_only_then_collects_every_page
     statuses = ["pending", "running", "completed"]
+    pages_at = { "0" => [["a", "b"], 2], "2" => [["c"], nil] }
+    reads = []
     server = serving do |req|
       if req.method == "POST"
         [201, JSON.generate({ "batchId" => "b_1" })]
       else
-        [200, JSON.generate({ "success" => true, "data" => { "status" => statuses.shift || "completed" } })]
+        reads << req.query
+        if req.query["limit"] == "0"
+          data = { "status" => statuses.shift || "completed", "pages" => [] }
+        else
+          pages, following = pages_at.fetch(req.query.fetch("offset", "0"))
+          data = { "status" => "completed", "pages" => pages, "nextOffset" => following }
+        end
+        [200, JSON.generate({ "success" => true, "data" => data })]
       end
     end
     client = Hydrafetch::Client.new("hf_test", base_url: server.base_url, max_retries: 0)
@@ -186,8 +195,11 @@ class ClientTest < Minitest::Test
     job = client.batch(["https://a.example"], poll_interval: 0.01,
                        on_progress: ->(j) { seen << j["status"] })
 
-    assert_equal "completed", job["status"]
+    assert_equal ["a", "b", "c"], job["pages"]
+    assert_nil job["nextOffset"]
     assert_equal ["pending", "running", "completed"], seen
+    assert_equal ["0", "0", "0"], reads.first(3).map { |q| q["limit"] }
+    assert_equal ["0", "2"], reads.drop(3).map { |q| q["offset"] }
   end
 
   def test_polling_times_out
