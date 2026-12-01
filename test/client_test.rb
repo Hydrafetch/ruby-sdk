@@ -414,4 +414,35 @@ class ClientTest < Minitest::Test
     assert_nil client.delete_monitor("mon_1")
     assert_equal ["DELETE", "/v1/web/monitors/mon_1"], [@requests.first.method, @requests.first.path]
   end
+
+  def test_enrich_company_by_domain_or_linkedin_page
+    company = { "id" => "org_1", "domain" => "stripe.com", "name" => "Stripe" }
+    client = responding(200, { "success" => true, "data" => { "company" => company, "enriching" => false } })
+    assert_equal({ "company" => company, "enriching" => false }, client.enrich_company("stripe.com"))
+    client.enrich_company(linkedin: "https://www.linkedin.com/company/stripe/")
+    assert_equal "/v1/web/companies/enrich", @requests.first.path
+    assert_equal({ "domain" => "stripe.com" }, @requests.first.query)
+    assert_equal({ "linkedin" => "https://www.linkedin.com/company/stripe/" }, @requests.last.query)
+  end
+
+  def test_a_company_that_cannot_be_found_is_nil
+    client = responding(200, { "success" => true, "data" => nil, "meta" => { "requestId" => "req_1" } })
+    assert_nil client.enrich_company("nobody.example")
+  end
+
+  def test_search_companies_posts_the_filters_and_returns_the_page
+    page = { "results" => [{ "domain" => "acme.de" }], "nextCursor" => "eyJvIjoxfQ", "total" => 184 }
+    client = responding(200, { "success" => true, "data" => page })
+    assert_equal page, client.search_companies(query: "payroll", countries: ["DE"], includeTotal: true, cursor: nil)
+    assert_equal "/v1/web/companies/search", @requests.last.path
+    assert_equal({ "query" => "payroll", "countries" => ["DE"], "includeTotal" => true }, @requests.last.body)
+  end
+
+  def test_resolve_company_sends_the_name_with_its_hints_and_returns_the_candidates
+    candidates = [{ "company" => { "domain" => "stripe.com" }, "score" => 1, "matchedOn" => ["domain"] }]
+    client = responding(200, { "success" => true, "data" => { "candidates" => candidates } })
+    assert_equal candidates, client.resolve_company("Stripe", country: "US", domain: nil)
+    assert_equal "/v1/web/companies/resolve", @requests.last.path
+    assert_equal({ "name" => "Stripe", "country" => "US" }, @requests.last.body)
+  end
 end

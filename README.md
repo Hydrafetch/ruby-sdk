@@ -149,6 +149,51 @@ puts acme["totals"] # {"open"=>42, "opened"=>6, "closed"=>3}
 
 A search costs 1 credit per 10 jobs returned, and an empty one is free. Hiring changes cost 1 credit per company we have jobs for; companies we do not track yet come back empty and are free.
 
+## Companies
+
+Look up a company by its domain or LinkedIn page, find companies by industry, country, size and founding year, and match a company name to the companies it most likely is:
+
+```ruby
+found = hf.enrich_company("stripe.com")
+if found
+  company = found["company"]
+  puts "#{company["name"]} #{company["industryGroup"]} #{company.dig("headquarters", "country")}"
+end
+
+hf.enrich_company(linkedin: "https://www.linkedin.com/company/stripe/")
+
+page = hf.search_companies(
+  query: "payroll",
+  countries: %w[DE AT],
+  industryGroups: ["Software Development"],
+  employeeCountBuckets: %w[11-50 51-200],
+  foundedYearMin: 2015,
+  includeTotal: true
+)
+puts page["total"]
+page["results"].each { |c| puts c["domain"] }
+
+hf.resolve_company("Stripe", country: "US").each do |c|
+  puts "#{c.dig("company", "domain")} #{c["score"]} #{c["matchedOn"].join(", ")}"
+end
+```
+
+`enrich_company` returns `nil` for a company we cannot find. `"enriching" => true` means we had not read the company's site yet: the answer has what we could read now, and asking again later returns a fuller record. Each field in `"sources"` says where it came from and when it was last seen there.
+
+Without a `query`, search results come in the order their records last changed, and the cursor pages through all of them. To keep your own copy in sync, page through once, then send `since` with the time you last started:
+
+```ruby
+cursor = nil
+loop do
+  page = hf.search_companies(since: "2026-11-01", limit: 100, cursor: cursor)
+  save(page["results"])
+  cursor = page["nextCursor"]
+  break unless cursor
+end
+```
+
+Enrich costs 5 credits per company found, search 1 credit per company returned with the total free, and a match 1 credit when it returns a candidate. A company we cannot find, a search with no results and a name that matches nothing are free.
+
 ## Monitors
 
 Watch pages, a whole site or a search on a schedule and hear about what changed. Monitors are available on paid plans.
@@ -262,6 +307,9 @@ hf = Hydrafetch::Client.new("hf_...",
 | `news(query, **options)` | articles, newest first | 1 + 1 per article read; free when empty |
 | `search_jobs(query, **options)` | array of jobs | 1 per 10 jobs |
 | `hiring_changes(domains, since, **options)` | array of companies | 1 per company with jobs |
+| `enrich_company(domain)`, `enrich_company(linkedin: url)` | `{"company", "enriching"}`, or `nil` when not found | 5 per company found |
+| `search_companies(**filters)` | page hash with `"results"`, `"nextCursor"`, `"total"` | 1 per company returned |
+| `resolve_company(name, **hints)` | array of candidates, best first | 1 when it returns a candidate |
 | `extract(urls, **options)` | hash with `"results"` | 5 per URL |
 | `brand(domain)` | brand hash | 5 |
 | `logo(domain, **options)` | logo hash | 1 |

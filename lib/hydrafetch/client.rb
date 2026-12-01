@@ -78,6 +78,18 @@ module Hydrafetch
       post("/v1/web/index/jobs/changes", { domains: list, since: at }.merge(compact(options)))
     end
 
+    def enrich_company(domain = nil, linkedin: nil)
+      get("/v1/web/companies/enrich", { domain: domain, linkedin: linkedin })
+    end
+
+    def search_companies(**filters)
+      post("/v1/web/companies/search", compact(filters))
+    end
+
+    def resolve_company(name, **hints)
+      post("/v1/web/companies/resolve", { name: name }.merge(compact(hints)))["candidates"]
+    end
+
     def extract(urls, **options)
       list = urls.is_a?(String) ? [urls] : urls.to_a
       post("/v1/web/extract", { urls: list }.merge(compact(options)))
