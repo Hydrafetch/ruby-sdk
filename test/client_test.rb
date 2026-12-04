@@ -445,4 +445,31 @@ class ClientTest < Minitest::Test
     assert_equal "/v1/web/companies/resolve", @requests.last.path
     assert_equal({ "name" => "Stripe", "country" => "US" }, @requests.last.body)
   end
+
+  def test_search_investors_posts_the_filters_and_returns_the_page
+    page = { "results" => [{ "id" => "inv_1", "kind" => "investor" }], "nextCursor" => "eyJvIjoxfQ", "total" => 96 }
+    client = responding(200, { "success" => true, "data" => page })
+    assert_equal page, client.search_investors(types: ["vc"], sort: "portfolioSize", lastInvestedAfter: "2026-01-01", cursor: nil)
+    assert_equal ["POST", "/v1/web/investors/search"], [@requests.last.method, @requests.last.path]
+    assert_equal({ "types" => ["vc"], "sort" => "portfolioSize", "lastInvestedAfter" => "2026-01-01" }, @requests.last.body)
+  end
+
+  def test_get_investor_reads_one_investor_and_nil_for_an_unknown_id
+    investor = { "id" => "inv_1", "kind" => "company", "portfolio" => { "companies" => 3 } }
+    client = responding(200, { "success" => true, "data" => { "investor" => investor } })
+    assert_equal({ "investor" => investor }, client.get_investor("inv_1"))
+    assert_equal ["GET", "/v1/web/investors/inv_1"], [@requests.last.method, @requests.last.path]
+    missing = responding(200, { "success" => true, "data" => nil })
+    assert_nil missing.get_investor("nobody")
+  end
+
+  def test_investor_portfolio_sends_the_cursor_and_limit
+    page = { "companies" => [{ "company" => { "id" => "org_1", "domain" => "northwind.ai" }, "rounds" => 2 }], "nextCursor" => nil, "total" => 1 }
+    client = responding(200, { "success" => true, "data" => page })
+    assert_equal page, client.investor_portfolio("inv_1", cursor: "eyJvIjoxMH0", limit: 25)
+    assert_equal "/v1/web/investors/inv_1/portfolio", @requests.first.path
+    assert_equal({ "cursor" => "eyJvIjoxMH0", "limit" => "25" }, @requests.first.query)
+    client.investor_portfolio("inv_1")
+    assert_equal({}, @requests.last.query)
+  end
 end

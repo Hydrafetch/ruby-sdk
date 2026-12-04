@@ -90,6 +90,18 @@ module Hydrafetch
       post("/v1/web/companies/resolve", { name: name }.merge(compact(hints)))["candidates"]
     end
 
+    def search_investors(**filters)
+      post("/v1/web/investors/search", compact(filters))
+    end
+
+    def get_investor(id)
+      get("/v1/web/investors/#{escape(id)}")
+    end
+
+    def investor_portfolio(id, cursor: nil, limit: nil)
+      get("/v1/web/investors/#{escape(id)}/portfolio", { cursor: cursor, limit: limit })
+    end
+
     def extract(urls, **options)
       list = urls.is_a?(String) ? [urls] : urls.to_a
       post("/v1/web/extract", { urls: list }.merge(compact(options)))
