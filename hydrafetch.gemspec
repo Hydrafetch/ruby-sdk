@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = "https://github.com/Hydrafetch/ruby-sdk"
-  spec.metadata["documentation_uri"] = "https://docs.hydrafetch.com"
+  spec.metadata["documentation_uri"] = "https://hydrafetch.com/docs"
   spec.metadata["bug_tracker_uri"] = "https://github.com/Hydrafetch/ruby-sdk/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
