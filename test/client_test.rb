@@ -66,24 +66,29 @@ class ClientTest < Minitest::Test
     assert_equal ["https://example.com"], @requests.first.body["urls"]
   end
 
-  def test_get_endpoints_use_query_parameters
+  def test_brand_sends_the_domain_as_a_query_parameter
     client = responding
-    client.logo("stripe.com", theme: "dark")
+    client.brand("stripe.com")
 
-    query = @requests.first.query
-    assert_equal "stripe.com", query["domain"]
-    assert_equal "dark", query["theme"]
+    assert_equal({ "domain" => "stripe.com" }, @requests.first.query)
     assert_nil @requests.first.body
   end
 
-  def test_styleguide_reads_a_domain_or_one_page
+  def test_brand_sends_include_and_max_age
     client = responding
-    client.styleguide("https://stripe.com/pricing", maxAge: 0)
+    client.brand("stripe.com", include: ["styleguide"], maxAge: 0)
 
+    assert_includes @requests.first.raw_query, "include=styleguide"
     query = @requests.first.query
-    assert_equal "https://stripe.com/pricing", query["url"]
+    assert_equal "stripe.com", query["domain"]
+    assert_equal "styleguide", query["include"]
     assert_equal "0", query["maxAge"]
-    assert_nil query["domain"]
+  end
+
+  def test_scrape_passes_the_images_format_through
+    client = responding
+    client.scrape("https://example.com", formats: ["markdown", "images"])
+    assert_equal ["markdown", "images"], @requests.first.body["formats"]
   end
 
   def test_error_carries_code_status_and_request_id

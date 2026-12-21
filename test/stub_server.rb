@@ -3,7 +3,7 @@ require "socket"
 require "uri"
 
 class StubServer
-  Request = Struct.new(:method, :path, :query, :headers, :body, keyword_init: true)
+  Request = Struct.new(:method, :path, :query, :raw_query, :headers, :body, keyword_init: true)
 
   attr_reader :port, :requests
 
@@ -64,7 +64,7 @@ class StubServer
       nil
     end
 
-    request = Request.new(method: method, path: uri.path, query: query, headers: headers, body: parsed)
+    request = Request.new(method: method, path: uri.path, query: query, raw_query: uri.query, headers: headers, body: parsed)
     @mutex.synchronize { @requests << request }
 
     status, payload, extra = @handler.call(request)

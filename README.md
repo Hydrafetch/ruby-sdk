@@ -39,7 +39,7 @@ Responses are plain hashes with string keys. Option names are camelCase because 
 
 ```ruby
 page = hf.scrape("https://example.com/article",
-                 formats: ["markdown", "links"],
+                 formats: ["markdown", "images"],
                  onlyMainContent: true,
                  preferStructure: true,
                  blockAds: true,
@@ -52,6 +52,7 @@ page = hf.scrape("https://example.com/article",
 | `html` | `"html"` | rendered HTML |
 | `rawHtml` | `"rawHtml"` | the untouched response body |
 | `links` | `"links"` | every link on the page |
+| `images` | `"images"` | every image, as `src`, `alt`, `width` and `height` |
 | `structured` | `"structured"` | the page's own JSON-LD and microdata |
 | `summary` | `"summary"` | a short summary |
 | `json` | `"json"` | schema-shaped JSON |
@@ -262,10 +263,9 @@ A page read costs 1 credit, a site costs 1 per check plus 1 per new page read, a
 ## Brand data
 
 ```ruby
-hf.brand("stripe.com")                             # logos, colours, fonts, socials
-hf.logo("stripe.com", theme: "dark", type: "icon") # one asset
-hf.styleguide("stripe.com")                        # computed design system
-hf.styleguide("https://stripe.com/pricing", maxAge: 0) # one page, read fresh
+hf.brand("stripe.com")                                         # logos, colours, fonts, socials
+hf.brand("stripe.com", include: ["styleguide"])                # plus the computed design system
+hf.brand("stripe.com", include: ["styleguide"], maxAge: 0)     # design system read fresh
 ```
 
 For logos in a browser use [`@hydrafetch/client-sdk`](https://github.com/Hydrafetch/client-sdk) with a publishable key. Those bill against logo pulls rather than credits.
@@ -346,11 +346,8 @@ hf = Hydrafetch::Client.new("hf_...",
 | `get_investor(id)` | `{"investor"}`, or `nil` when not found | 1 per investor found |
 | `investor_portfolio(id, cursor:, limit:)` | `{"companies", "nextCursor", "total"}`, or `nil` when not found | 1 per 10 companies |
 | `extract(urls, **options)` | hash with `"results"` | 5 per URL |
-| `brand(domain)` | brand hash | 5 |
-| `logo(domain, **options)` | logo hash | 1 |
-| `styleguide(domain_or_url, **options)` | design system hash | 10 |
+| `brand(domain, **options)` | brand hash, with `"styleguide"` when `include: ["styleguide"]` | 5, or 15 with the styleguide |
 | `screenshot(url, **options)` | screenshot hash | 5 |
-| `images(url)`, `links(url)` | page assets | 1 |
 | `crawl(url, **options)` | job hash, polled to completion | 1 per page |
 | `batch(urls, **options)` | job hash, polled to completion | 1 per page |
 | `start_crawl`, `start_batch` | job id `String` | 1 per page |

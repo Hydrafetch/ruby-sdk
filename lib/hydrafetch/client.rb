@@ -107,29 +107,12 @@ module Hydrafetch
       post("/v1/web/extract", { urls: list }.merge(compact(options)))
     end
 
-    def brand(domain)
-      get("/v1/web/brand", domain: domain)
-    end
-
-    def logo(domain, **options)
-      get("/v1/web/brand/logo", { domain: domain }.merge(compact(options)))
-    end
-
-    def styleguide(domain_or_url, **options)
-      key = domain_or_url.match?(%r{\Ahttps?://}i) ? :url : :domain
-      get("/v1/web/styleguide", { key => domain_or_url }.merge(compact(options)))
+    def brand(domain, **options)
+      get("/v1/web/brand", { domain: domain }.merge(compact(options)))
     end
 
     def screenshot(url, **options)
       post("/v1/web/screenshot", { url: url }.merge(compact(options)))
-    end
-
-    def images(url, **options)
-      post("/v1/web/images", { url: url }.merge(compact(options)))
-    end
-
-    def links(url, **options)
-      post("/v1/web/links", { url: url }.merge(compact(options)))
     end
 
     def start_crawl(url, **options)
