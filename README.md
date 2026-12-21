@@ -58,8 +58,6 @@ page = hf.scrape("https://example.com/article",
 | `json` | `"json"` | schema-shaped JSON |
 | `brand` | `"brand"` | the site's brand record |
 
-`hf.markdown(url)` returns the Markdown string directly.
-
 ## Structured extraction
 
 ```ruby
@@ -333,7 +331,6 @@ hf = Hydrafetch::Client.new("hf_...",
 | Method | Returns | Credits |
 | --- | --- | --- |
 | `scrape(url, **options)` | page hash | 1 |
-| `markdown(url, **options)` | `String` | 1 |
 | `map(url, **options)` | links hash | 1 |
 | `search(query, **options)` | results hash | 1 + 1 per scraped result |
 | `news(query, **options)` | articles, newest first | 1 + 1 per article read; free when empty |

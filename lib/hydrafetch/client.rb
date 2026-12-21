@@ -52,10 +52,6 @@ module Hydrafetch
                                         reasons: reasons, note: note))
     end
 
-    def markdown(url, **options)
-      scrape(url, formats: ["markdown"], **options)["markdown"]
-    end
-
     def map(url, **options)
       post("/v1/web/map", { url: url }.merge(compact(options)))
     end
